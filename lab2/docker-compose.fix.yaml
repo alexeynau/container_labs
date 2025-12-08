@@ -1,0 +1,51 @@
+networks:
+  backend_net:
+    driver: bridge
+
+services:
+  app:
+    container_name: app
+    build: 
+      context: .
+    deploy:
+      restart_policy:
+        condition: on-failure
+        max_attempts: 5
+    ports:
+      - "8080:5000"
+    networks:
+      - backend_net 
+    env_file:
+      - ".env"
+      
+  init:
+    container_name: init
+    build: .              
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["init"]
+    networks:
+      - backend_net 
+    env_file:
+    - ".env"
+
+  db:
+    container_name: db
+    image: postgres:15.0
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend_net 
+    env_file:
+      - ".env"
+
+volumes:
+  postgres-data:

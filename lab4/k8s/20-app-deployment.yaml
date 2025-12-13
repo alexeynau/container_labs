@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+  namespace: lr4
+  labels:
+    app.kubernetes.io/name: app
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/part-of: lr4-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app
+  template:
+    metadata:
+      labels:
+        app: app
+        app.kubernetes.io/name: app
+        app.kubernetes.io/component: backend
+        app.kubernetes.io/part-of: lr4-lab
+    spec:
+      initContainers:
+        - name: init-db
+          image: lr4-app:1.1
+          imagePullPolicy: IfNotPresent
+          command: ["./entrypoint.sh", "init"]
+          envFrom:
+            - configMapRef:
+                name: app-config
+            - secretRef:
+                name: app-secret
+
+      containers:
+        - name: app
+          image: lr4-app:1.1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          envFrom:
+            - configMapRef:
+                name: app-config
+            - secretRef:
+                name: app-secret
+
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: 5000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: 5000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+
